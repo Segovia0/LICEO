@@ -107,8 +107,7 @@ exports.login = async (req, res) => {
       });
     }
 
-    const debeCambiarClave = Boolean(userFound.debe_cambiar_clave);
-    const token = firmarToken(userFound, { soloCambioClave: debeCambiarClave });
+    const token = firmarToken(userFound, { soloCambioClave: false });
     const usuarioPublico = datosPublicosUsuario(userFound);
 
     await registrarAuditoria(
@@ -123,11 +122,9 @@ exports.login = async (req, res) => {
 
     res.json({
       success: true,
-      message: debeCambiarClave
-        ? 'Inicio de sesión correcto. Debe cambiar la contraseña antes de continuar.'
-        : 'Inicio de sesión exitoso',
+      message: 'Inicio de sesión exitoso',
       token,
-      debeCambiarClave,
+      debeCambiarClave: false,
       user: usuarioPublico
     });
   } catch (error) {

@@ -92,7 +92,7 @@ exports.crearUsuario = async (req, res) => {
       rol: rolLimpio,
       nombre_completo: nombreCompleto,
       activo: activoVal,
-      debe_cambiar_clave: 1
+      debe_cambiar_clave: 0
     });
 
     const nuevoId = Number(resultado.insertId || resultado.lastID || 0);
@@ -103,7 +103,7 @@ exports.crearUsuario = async (req, res) => {
 
     res.status(201).json({
       success: true,
-      message: 'Usuario creado exitosamente. Deberá cambiar su contraseña al iniciar sesión.',
+      message: 'Usuario creado exitosamente.',
       id: nuevoId
     });
   } catch (error) {
@@ -173,8 +173,7 @@ exports.actualizarUsuario = async (req, res) => {
         return res.status(400).json({ success: false, message: 'La contraseña debe tener al menos 8 caracteres' });
       }
       const hash = await bcrypt.hash(nueva, 12);
-      await usuarios.updatePassword(id, hash, false);
-      await usuarios.setDebeCambiarClave(id, true);
+      await usuarios.updatePassword(id, hash, true);
     }
 
     if (Object.keys(cambios).length > 0) {

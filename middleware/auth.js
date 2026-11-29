@@ -43,14 +43,6 @@ async function authMiddleware(req, res, next) {
   const decoded = verificarToken(req, res);
   if (!decoded) return;
 
-  if (decoded.scope === 'password_change') {
-    return res.status(403).json({
-      success: false,
-      code: 'PASSWORD_CHANGE_REQUIRED',
-      message: 'Debe cambiar la contraseña antes de continuar.'
-    });
-  }
-
   // Verificación en BD: el usuario aún existe, está activo y tiene el rol correcto.
   try {
     const user = await usuarios.findById(decoded.id);

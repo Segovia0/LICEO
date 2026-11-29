@@ -71,13 +71,10 @@ async function inicializarAdminPorDefecto() {
         rol: 'administrador',
         nombre_completo: 'Administrador del Sistema',
         activo: 1,
-        debe_cambiar_clave: CLAVES_DEBILES.has(adminPass)
+        debe_cambiar_clave: 0
       });
 
-      console.log(
-        `[SISTEMA] Administrador creado (Usuario: ${adminUser}).` +
-        (CLAVES_DEBILES.has(adminPass) ? ' Se solicitará cambiar la contraseña al iniciar sesión.' : '')
-      );
+      console.log(`[SISTEMA] Administrador creado (Usuario: ${adminUser}).`);
       return;
     }
 
@@ -92,30 +89,8 @@ async function inicializarAdminPorDefecto() {
       const clavePlana = String(adminExistente.clave);
       const claveHash = await bcrypt.hash(clavePlana, 12);
       await usuarios.updatePassword(adminExistente.id, claveHash, false);
-
-      if (CLAVES_DEBILES.has(clavePlana)) {
-        await usuarios.setDebeCambiarClave(adminExistente.id, true);
-      }
-
-      console.log(
-        `[SEGURIDAD] Contraseña plana de '${adminUser}' migrada a Bcrypt.` +
-        (CLAVES_DEBILES.has(clavePlana) ? ' Se solicitará cambiarla al iniciar sesión.' : '')
-      );
+      console.log(`[SEGURIDAD] Contraseña plana de '${adminUser}' migrada a Bcrypt.`);
       return;
-    }
-
-    // Si el administrador conserva una clave débil conocida, obligarlo a cambiarla.
-    if (!adminExistente.debe_cambiar_clave) {
-      for (const claveDebil of CLAVES_DEBILES) {
-        if (await bcrypt.compare(claveDebil, adminExistente.clave)) {
-          await usuarios.setDebeCambiarClave(adminExistente.id, true);
-          console.warn(
-            `[SEGURIDAD] La contraseña de '${adminUser}' es débil. ` +
-            'Se solicitará cambiarla al iniciar sesión.'
-          );
-          break;
-        }
-      }
     }
   } catch (error) {
     console.error('[AVISO] No se pudo verificar el usuario administrador:', error.message);

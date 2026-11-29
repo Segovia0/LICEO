@@ -19,16 +19,81 @@
     body { display: flex; height: 100vh; background-color: var(--bg-main); color: var(--text-dark); overflow: hidden; }
 
     /* SIDEBAR */
-    .sidebar { width: 260px; background-color: var(--bg-sidebar); color: #fff; display: flex; flex-direction: column; flex-shrink: 0; }
-    .brand { padding: 24px 20px; font-size: 1.2rem; font-weight: 700; border-bottom: 1px solid #1e293b; }
-    .sidebar nav { margin-top: 15px; flex: 1; }
+    .sidebar {
+      width: 260px;
+      background-color: var(--bg-sidebar);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+      white-space: nowrap;
+      z-index: 100;
+    }
+    .sidebar.collapsed {
+      width: 0px;
+      overflow: hidden;
+      transform: translateX(-100%);
+    }
+    .brand {
+      padding: 24px 20px;
+      font-size: 1.2rem;
+      font-weight: 700;
+      border-bottom: 1px solid #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .sidebar nav { margin-top: 15px; flex: 1; overflow-y: auto; }
     .nav-item { display: flex; align-items: center; padding: 14px 20px; color: #94a3b8; text-decoration: none; cursor: pointer; transition: all 0.2s; font-weight: 500; }
     .nav-item:hover, .nav-item.active { background-color: var(--bg-active); color: #fff; }
     .user-footer { padding: 15px 20px; border-top: 1px solid #1e293b; font-size: 0.85rem; color: #94a3b8; }
 
+    /* BOTÓN TOGGLE SIDEBAR */
+    .sidebar-toggle-btn {
+      background: #f8fafc;
+      border: 1px solid var(--border-color);
+      color: var(--text-dark);
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 1.15rem;
+      transition: all 0.2s ease;
+      margin-right: 15px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+    }
+    .sidebar-toggle-btn:hover {
+      background: #e2e8f0;
+      color: var(--bg-active);
+      transform: scale(1.05);
+    }
+    .sidebar-close-btn {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      cursor: pointer;
+      font-size: 1.2rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      border-radius: 6px;
+      transition: all 0.2s;
+    }
+    .sidebar-close-btn:hover {
+      color: #fff;
+      background: rgba(255,255,255,0.1);
+    }
+
     /* CONTENIDO PRINCIPAL */
-    .main-wrapper { flex: 1; display: flex; flex-direction: column; overflow-y: auto; }
-    .header { padding: 20px 30px; background: #fff; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
+    .main-wrapper { flex: 1; display: flex; flex-direction: column; overflow-y: auto; width: 100%; transition: all 0.3s ease; }
+    .header { padding: 18px 30px; background: #fff; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
+    .header-left { display: flex; align-items: center; }
     .content-body { padding: 30px; flex: 1; }
     .view-section { display: none; }
     .view-section.active { display: block; }
@@ -569,6 +634,20 @@
 <body class="checking-auth">
 
   <script>
+    // Control de repliegue/despliegue de la barra lateral (Sidebar)
+    function toggleSidebar() {
+      const sidebar = document.getElementById('app-sidebar');
+      if (!sidebar) return;
+      const isCollapsed = sidebar.classList.toggle('collapsed');
+      localStorage.setItem('sidebar_collapsed', isCollapsed ? '1' : '0');
+    }
+
+    // Restaurar preferencia del usuario sobre el sidebar al cargar
+    if (localStorage.getItem('sidebar_collapsed') === '1') {
+      const sidebar = document.getElementById('app-sidebar');
+      if (sidebar) sidebar.classList.add('collapsed');
+    }
+
     // Escape de caracteres HTML para prevenir Stored XSS
     function escapeHtml(str) {
       if (str === null || str === undefined) return '';
@@ -605,15 +684,7 @@
       }
 
       if (res.status === 403) {
-        // Un 403 por rol no debe cerrar la sesión; solo el token temporal
-        // de cambio de contraseña exige mostrar el formulario correspondiente.
-        const copia = res.clone();
-        const datos = await copia.json().catch(() => null);
-
-        if (datos && datos.code === 'PASSWORD_CHANGE_REQUIRED') {
-          mostrarModalCambioClave(true);
-          throw new Error('Debe cambiar la contraseña');
-        }
+        // Acceso denegado por rol o permisos
       }
 
       return res;
@@ -708,11 +779,16 @@
   </script>
 
   <!-- BARRA LATERAL -->
-  <aside class="sidebar">
-    <div class="brand">SDCE</div>
+  <aside class="sidebar" id="app-sidebar">
+    <div class="brand">
+      <span>SDCE</span>
+      <button type="button" class="sidebar-close-btn" onclick="toggleSidebar()" title="Cerrar barra lateral">
+        ◀
+      </button>
+    </div>
     <nav>
       <div class="nav-item active" onclick="switchTab('dashboard', event)">Dashboard</div>
-      <div class="nav-item" onclick="switchTab('estudiantes', event)">Estudiantes</div>
+      <div class="nav-item" id="nav-estudiantes" onclick="switchTab('estudiantes', event)">Estudiantes</div>
       <div class="nav-item" id="nav-notas-boletin" onclick="switchTab('notas-boletin', event)">Notas y Boletines</div>
       <div class="nav-item" id="nav-sabana-notas" onclick="switchTab('sabana-notas', event)">Sábanas de Evaluación</div>
       <div class="nav-item" id="nav-cierre-promocion" onclick="switchTab('cierre-promocion', event)">Cierre y Promoción</div>
@@ -727,7 +803,12 @@
 
   <main class="main-wrapper">
     <header class="header">
-      <h2 id="page-title">Panel General</h2>
+      <div class="header-left">
+        <button type="button" class="sidebar-toggle-btn" id="btn-toggle-sidebar" onclick="toggleSidebar()" title="Desplegar/Ocultar barra lateral">
+          ☰
+        </button>
+        <h2 id="page-title" style="margin: 0;">Panel General</h2>
+      </div>
       <span id="welcome-user" style="font-size: 0.9rem; color: var(--text-muted);">Bienvenido</span>
     </header>
 
@@ -1648,6 +1729,75 @@
   <!-- 4. Mantenimiento y Respaldo -->
 
 
+
+      <!-- 7. GESTIÓN DE USUARIOS Y ASIGNACIONES DOCENTES (Solo Administrador) -->
+      <section id="view-usuarios" class="view-section">
+        <div class="panel-box" style="margin-bottom: 25px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; margin-bottom: 20px;">
+            <div>
+              <h3 style="margin: 0; font-size: 1.25rem;">Gestión de Cuentas de Usuario</h3>
+              <p style="color: var(--text-muted); font-size: 0.88rem; margin: 4px 0 0;">
+                Administración de roles (administrador, profesor, director) y estado de acceso al sistema.
+              </p>
+            </div>
+            <button class="btn btn-primary" onclick="abrirModalCrearUsuario()">➕ Nuevo Usuario</button>
+          </div>
+
+          <div style="overflow-x: auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Usuario</th>
+                  <th>Nombre Completo</th>
+                  <th>Rol</th>
+                  <th>Estado</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="usuarios-table-body">
+                <tr><td colspan="5" style="text-align:center; padding: 25px; color: var(--text-muted);">Cargando usuarios...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-box">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; margin-bottom: 20px;">
+            <div>
+              <h3 style="margin: 0; font-size: 1.25rem;">Asignaciones Docentes</h3>
+              <p style="color: var(--text-muted); font-size: 0.88rem; margin: 4px 0 0;">
+                Relación de materias, años, secciones y período escolar por profesor.
+              </p>
+            </div>
+            <button class="btn btn-primary" onclick="abrirModalAsignacion()">📚 Asignar Materia a Profesor</button>
+          </div>
+
+          <div class="filter-bar" style="margin-bottom: 15px;">
+            <select id="filter-asignaciones-usuario" onchange="cargarAsignaciones()" style="padding: 9px 12px; border: 1px solid var(--border-color); border-radius: 6px;">
+              <option value="">-- Todos los Profesores --</option>
+            </select>
+          </div>
+
+          <div style="overflow-x: auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Profesor</th>
+                  <th>Asignatura</th>
+                  <th>Año Cursar</th>
+                  <th>Sección</th>
+                  <th>Período</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="asignaciones-table-body">
+                <tr><td colspan="6" style="text-align:center; padding: 25px; color: var(--text-muted);">Cargando asignaciones docentes...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
 <section id="view-backup" class="view-section">  <div class="panel-box">
     <h3>Mantenimiento de Datos y Respaldos</h3>
     <p style="color: var(--text-muted); margin-bottom: 20px;">
@@ -1761,6 +1911,110 @@
   </div>
 
   <!-- MODAL DE CAMBIO DE CONTRASEÑA -->
+  
+  <!-- MODAL CREAR / EDITAR USUARIO -->
+  <div id="modalUsuario" class="modal">
+    <div class="modal-content" style="max-width: 520px;">
+      <div class="modal-header">
+        <h4 id="modal-usuario-title">Nuevo Usuario</h4>
+        <button type="button" class="btn-close" onclick="cerrarModalUsuario()">&times;</button>
+      </div>
+      <form id="formUsuario" onsubmit="guardarUsuario(event)">
+        <input type="hidden" id="usuario-id">
+        <div class="form-group">
+          <label>Nombre de Usuario (Login)</label>
+          <input type="text" id="usuario-username" required autocomplete="off" placeholder="ej. maria.perez">
+        </div>
+        <div class="form-group">
+          <label>Nombre Completo</label>
+          <input type="text" id="usuario-nombre" placeholder="ej. Prof. María Pérez">
+        </div>
+        <div class="form-group">
+          <label>Rol en el Sistema</label>
+          <select id="usuario-rol" required>
+            <option value="profesor">Profesor (Carga de calificaciones asignadas)</option>
+            <option value="director">Director (Supervisión, sábanas, estadísticas y constancias)</option>
+            <option value="administrador">Administrador (Acceso total)</option>
+          </select>
+        </div>
+        <div class="form-group" id="grupo-clave-nueva">
+          <label id="label-clave-usuario">Contraseña (Mínimo 8 caracteres)</label>
+          <input type="password" id="usuario-clave" minlength="8" placeholder="Contraseña de acceso">
+        </div>
+        <div class="form-group" style="display: flex; align-items: center; gap: 8px;">
+          <input type="checkbox" id="usuario-activo" checked style="width: auto;">
+          <label for="usuario-activo" style="margin-bottom: 0; cursor: pointer;">Usuario Activo (Permite iniciar sesión)</label>
+        </div>
+        <div style="display: flex; gap: 10px; margin-top: 20px;">
+          <button type="submit" class="btn btn-success" style="flex: 1;">Guardar Usuario</button>
+          <button type="button" class="btn" onclick="cerrarModalUsuario()" style="background: #e2e8f0;">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL ASIGNAR MATERIA A PROFESOR -->
+  <div id="modalAsignacion" class="modal">
+    <div class="modal-content" style="max-width: 520px;">
+      <div class="modal-header">
+        <h4>Asignar Materia a Profesor</h4>
+        <button type="button" class="btn-close" onclick="cerrarModalAsignacion()">&times;</button>
+      </div>
+      <form id="formAsignacion" onsubmit="guardarAsignacion(event)">
+        <div class="form-group">
+          <label>Profesor</label>
+          <select id="asig-profesor" required>
+            <option value="">-- Seleccione un profesor --</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Asignatura / Materia</label>
+          <select id="asig-materia" required>
+            <option value="">-- Seleccione la asignatura --</option>
+            <option value="Castellano">Castellano</option>
+            <option value="Matemáticas">Matemáticas</option>
+            <option value="Inglés y Otras Lenguas">Inglés y Otras Lenguas</option>
+            <option value="Educación Física">Educación Física</option>
+            <option value="Biología / Ciencias Naturales">Biología / Ciencias Naturales</option>
+            <option value="Física">Física</option>
+            <option value="Química">Química</option>
+            <option value="Historia de Venezuela y Ciudadanía">Historia de Venezuela y Ciudadanía</option>
+            <option value="Geografía / Arte y Cultura">Geografía / Arte y Cultura</option>
+          </select>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Año</label>
+            <select id="asig-ano" required>
+              <option value="1er Año">1er Año</option>
+              <option value="2do Año">2do Año</option>
+              <option value="3er Año">3er Año</option>
+              <option value="4to Año">4to Año</option>
+              <option value="5to Año">5to Año</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Sección</label>
+            <select id="asig-seccion" required>
+              <option value="A">A</option>
+              <option value="B">B</option>
+              <option value="C">C</option>
+              <option value="D">D</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Período Escolar</label>
+          <input type="text" id="asig-periodo" value="2025-2026" required>
+        </div>
+        <div style="display: flex; gap: 10px; margin-top: 20px;">
+          <button type="submit" class="btn btn-success" style="flex: 1;">Guardar Asignación</button>
+          <button type="button" class="btn" onclick="cerrarModalAsignacion()" style="background: #e2e8f0;">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="modalClave" class="modal">
     <div class="modal-content" style="max-width: 460px;">
       <div class="modal-header">
@@ -1908,31 +2162,96 @@
       if (bienvenida) bienvenida.innerText = `Bienvenido, ${nombre}`;
     }
 
+    function getRolActual() {
+      const u = usuarioActual();
+      const r = (u.rol || '').toLowerCase();
+      if (r === 'admin' || r === 'administrador') return 'administrador';
+      if (r === 'docente' || r === 'profesor') return 'profesor';
+      if (r === 'director') return 'director';
+      return r || 'consulta';
+    }
+
     function esAdmin() {
-      return usuarioActual().rol === 'admin';
+      return getRolActual() === 'administrador';
+    }
+
+    function esProfesor() {
+      return getRolActual() === 'profesor';
+    }
+
+    function esDirector() {
+      return getRolActual() === 'director';
     }
 
     function puedeGestionarEstudiantes() {
-      const rol = usuarioActual().rol;
-      return rol === 'admin' || rol === 'control_estudios';
+      return esAdmin();
+    }
+
+    function puedeVerEstudiantes() {
+      return esAdmin() || esDirector();
+    }
+
+    function puedeCargarNotas() {
+      return esAdmin() || esProfesor();
+    }
+
+    function puedeEjecutarCierre() {
+      return esAdmin();
+    }
+
+    function puedeVerCierre() {
+      return esAdmin() || esDirector();
+    }
+
+    function puedeEmitirConstancias() {
+      return esAdmin() || esDirector();
     }
 
     function puedeRespaldar() {
-      const rol = usuarioActual().rol;
-      return rol === 'admin' || rol === 'control_estudios';
+      return esAdmin();
     }
 
-    // Oculta acciones que el rol actual no puede ejecutar en el backend.
+    // Oculta/muestra elementos de la interfaz según el rol
     function aplicarPermisosUI() {
-      const navBackup = document.getElementById('nav-backup');
-      if (navBackup) navBackup.style.display = puedeRespaldar() ? 'flex' : 'none';
+      const rol = getRolActual();
+
+      const navEstudiantes = document.getElementById('nav-estudiantes');
+      if (navEstudiantes) navEstudiantes.style.display = (rol === 'profesor') ? 'none' : 'flex';
+
+      const navNotas = document.getElementById('nav-notas-boletin');
+      if (navNotas) navNotas.style.display = 'flex';
+
+      const navSabana = document.getElementById('nav-sabana-notas');
+      if (navSabana) navSabana.style.display = 'flex';
 
       const navCierre = document.getElementById('nav-cierre-promocion');
-      if (navCierre) navCierre.style.display = puedeGestionarEstudiantes() ? 'flex' : 'none';
+      if (navCierre) navCierre.style.display = (rol === 'profesor') ? 'none' : 'flex';
 
+      const navConstancias = document.getElementById('nav-constancias');
+      if (navConstancias) navConstancias.style.display = (rol === 'profesor') ? 'none' : 'flex';
+
+      const navUsuarios = document.getElementById('nav-usuarios');
+      if (navUsuarios) navUsuarios.style.display = esAdmin() ? 'flex' : 'none';
+
+      const navBackup = document.getElementById('nav-backup');
+      if (navBackup) navBackup.style.display = esAdmin() ? 'flex' : 'none';
+
+      // En vista Estudiantes: botón inscribir y botones de acción
       const btnInscribir = document.getElementById('btn-inscribir');
-      if (btnInscribir) btnInscribir.style.display = puedeGestionarEstudiantes() ? '' : 'none';
+      if (btnInscribir) btnInscribir.style.display = esAdmin() ? '' : 'none';
 
+      // En módulo Notas y Boletines: botón guardar deshabilitado para director
+      const btnGuardarNotas = document.getElementById('btn-nb-guardar');
+      if (btnGuardarNotas && esDirector()) btnGuardarNotas.style.display = 'none';
+
+      // Acciones de cierre masivo: director solo ve historial
+      const btnCierreNomina = document.getElementById('cierre-btn-modo-nomina');
+      if (btnCierreNomina && esDirector()) {
+        btnCierreNomina.style.display = 'none';
+        cambiarSubtabCierre('historial');
+      }
+
+      // Panel de restaurar (solo admin)
       const panelRestaurar = document.getElementById('panel-restaurar');
       if (panelRestaurar) panelRestaurar.style.display = esAdmin() ? '' : 'none';
     }
@@ -1940,13 +2259,7 @@
     document.addEventListener('DOMContentLoaded', () => {
       mostrarDatosUsuario();
       aplicarPermisosUI();
-
-      // Si la contraseña es inicial o débil, el backend solo entrega un token
-      // temporal para cambiarla. No se deben cargar datos hasta completar el cambio.
-      if (localStorage.getItem('debe_cambiar_clave') === '1') {
-        mostrarModalCambioClave(true);
-        return;
-      }
+      cargarMisAsignaciones();
 
       cargarTodosLosDatos();
       updateDashboard();
@@ -1969,8 +2282,20 @@
         alert('No tiene permisos para acceder a los respaldos del sistema.');
         return;
       }
-      if (tabId === 'cierre-promocion' && !puedeGestionarEstudiantes()) {
+      if (tabId === 'usuarios' && !esAdmin()) {
+        alert('No tiene permisos para gestionar cuentas de usuarios.');
+        return;
+      }
+      if (tabId === 'cierre-promocion' && !puedeVerCierre()) {
         alert('No tiene permisos para acceder al módulo de Cierre y Promoción.');
+        return;
+      }
+      if (tabId === 'estudiantes' && !puedeVerEstudiantes()) {
+        alert('No tiene permisos para acceder al módulo de estudiantes.');
+        return;
+      }
+      if (tabId === 'constancias' && !puedeEmitirConstancias()) {
+        alert('No tiene permisos para acceder a la generación de constancias.');
         return;
       }
 
@@ -1998,6 +2323,7 @@
         else if (tabId === 'cierre-promocion') titleEl.innerText = 'Cierre y Promoción Masiva de Año Escolar';
         else if (tabId === 'constancias') titleEl.innerText = 'Generación de Constancias';
         else if (tabId === 'backup') titleEl.innerText = 'Mantenimiento y Respaldos';
+        else if (tabId === 'usuarios') titleEl.innerText = 'Gestión de Cuentas y Asignaciones Docentes';
       }
 
       if (tabId === 'dashboard') {
@@ -2012,6 +2338,8 @@
         await inicializarModuloSabana();
       } else if (tabId === 'constancias') {
         await inicializarModuloConstancias();
+      } else if (tabId === 'usuarios') {
+        await inicializarModuloUsuarios();
       }
     }
 
@@ -2765,15 +3093,23 @@
             : '<span class="badge-estado badge-retirado" style="font-size: 0.78rem;">Aplazada</span>';
         }
 
+        const nombreMat = n.nombre || n.nombre_materia;
+        const puedeEditarEstaMateria = puedeEditarMateriaActual(nombreMat);
+        const disabledAttr = puedeEditarEstaMateria ? '' : 'disabled style="background: #f1f5f9; cursor: not-allowed; opacity: 0.7;"';
+        const badgePermiso = esProfesor() && puedeEditarEstaMateria 
+          ? '<span style="display:inline-block; font-size:0.7rem; color:#16a34a; background:#dcfce7; padding:1px 5px; border-radius:3px; margin-left:5px;">Tu Asignación</span>'
+          : '';
+
         return `
-          <tr id="nb-row-${index}">
-            <td><b>${escapeHtml(n.nombre || n.nombre_materia)}</b></td>
+          <tr id="nb-row-${index}" style="${!puedeEditarEstaMateria && esProfesor() ? 'opacity: 0.65;' : ''}">
+            <td><b>${escapeHtml(nombreMat)}</b>${badgePermiso}</td>
             <td class="${highlightL1}" style="text-align: center;">
               <input type="number" 
                      class="nota-input" 
                      value="${notaParaInput(n.lapso1)}" 
                      min="0" max="20" step="0.5" 
                      placeholder="—" 
+                     ${disabledAttr}
                      oninput="actualizarNotaEnTiempoReal(${index}, 1, this.value)">
             </td>
             <td class="${highlightL2}" style="text-align: center;">
@@ -2782,6 +3118,7 @@
                      value="${notaParaInput(n.lapso2)}" 
                      min="0" max="20" step="0.5" 
                      placeholder="—" 
+                     ${disabledAttr}
                      oninput="actualizarNotaEnTiempoReal(${index}, 2, this.value)">
             </td>
             <td class="${highlightL3}" style="text-align: center;">
@@ -2790,6 +3127,7 @@
                      value="${notaParaInput(n.lapso3)}" 
                      min="0" max="20" step="0.5" 
                      placeholder="—" 
+                     ${disabledAttr}
                      oninput="actualizarNotaEnTiempoReal(${index}, 3, this.value)">
             </td>
             <td style="text-align: center;" id="nb-def-${index}">
@@ -2854,7 +3192,22 @@
         btn.innerText = '💾 Guardando...';
       }
 
-      const notasPayload = (currentNBStudent.notas || []).map(n => ({
+      if (esDirector()) {
+        alert('El perfil de director no tiene autorización para guardar o editar calificaciones.');
+        return;
+      }
+
+      let notasACargar = currentNBStudent.notas || [];
+      if (esProfesor()) {
+        // El profesor solo envía las notas de sus materias asignadas para evitar errores 403
+        notasACargar = notasACargar.filter(n => puedeEditarMateriaActual(n.nombre || n.nombre_materia));
+        if (notasACargar.length === 0) {
+          alert('No tiene materias asignadas para este estudiante (' + (currentNBStudent.anoCursar || '') + ' "' + (currentNBStudent.seccion || '') + '").');
+          return;
+        }
+      }
+
+      const notasPayload = notasACargar.map(n => ({
         nombre: n.nombre || n.nombre_materia,
         lapso1: (n.lapso1 === null || n.lapso1 === undefined || n.lapso1 === '') ? null : Number(n.lapso1),
         lapso2: (n.lapso2 === null || n.lapso2 === undefined || n.lapso2 === '') ? null : Number(n.lapso2),
@@ -4932,6 +5285,394 @@
 
       window.print();
     }
+
+    // =========================================================================
+    // LÓGICA DE ASIGNACIONES DOCENTES Y GESTIÓN DE USUARIOS (RBAC)
+    // =========================================================================
+    let misAsignacionesDocente = [];
+    let listaUsuariosAdmin = [];
+    let listaAsignacionesAdmin = [];
+
+    async function cargarMisAsignaciones() {
+      if (!esProfesor()) return;
+      try {
+        const res = await authFetch('/api/usuarios/asignaciones/mis');
+        const data = await res.json();
+        if (data.success) {
+          misAsignacionesDocente = data.data || [];
+          ajustarFiltrosProfesor();
+        }
+      } catch (err) {
+        console.warn('Aviso al cargar asignaciones docentes:', err.message);
+      }
+    }
+
+    function ajustarFiltrosProfesor() {
+      if (!esProfesor()) return;
+      // Si el profesor tiene asignaciones, ajustar opciones de año/sección en Notas y Boletines
+      const filterAno = document.getElementById('filter-nb-ano');
+      const filterSec = document.getElementById('filter-nb-seccion');
+
+      if (misAsignacionesDocente.length > 0) {
+        const anosAsignados = [...new Set(misAsignacionesDocente.map(a => a.ano_cursar))];
+        const secAsignadas = [...new Set(misAsignacionesDocente.map(a => a.seccion))];
+
+        if (filterAno && anosAsignados.length > 0 && filterAno.value === 'TODOS') {
+          filterAno.value = anosAsignados[0];
+        }
+        if (filterSec && secAsignadas.length > 0 && filterSec.value === 'TODAS') {
+          filterSec.value = secAsignadas[0];
+        }
+      }
+    }
+
+    function puedeEditarMateriaActual(nombreMateria) {
+      if (esAdmin()) return true;
+      if (esDirector()) return false;
+      if (!esProfesor()) return false;
+      if (!currentNBStudent) return false;
+
+      const ano = currentNBStudent.anoCursar;
+      const sec = currentNBStudent.seccion;
+
+      return misAsignacionesDocente.some(a => 
+        a.nombre_materia === nombreMateria &&
+        a.ano_cursar === ano &&
+        a.seccion === sec
+      );
+    }
+
+    // Inicializador del módulo de usuarios y docentes
+    async function inicializarModuloUsuarios() {
+      if (!esAdmin()) return;
+      await Promise.all([
+        cargarUsuarios(),
+        cargarAsignaciones()
+      ]);
+    }
+
+    async function cargarUsuarios() {
+      const tbody = document.getElementById('usuarios-table-body');
+      if (!tbody) return;
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 25px; color: var(--text-muted);">Cargando usuarios...</td></tr>';
+
+      try {
+        const res = await authFetch('/api/usuarios');
+        const data = await res.json();
+        if (data.success) {
+          listaUsuariosAdmin = data.data || [];
+          renderTablaUsuarios();
+          actualizarSelectProfesores();
+        } else {
+          tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color: #dc2626;">Error al cargar usuarios</td></tr>';
+        }
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color: #dc2626;">Error de conexión</td></tr>';
+      }
+    }
+
+    function renderTablaUsuarios() {
+      const tbody = document.getElementById('usuarios-table-body');
+      if (!tbody) return;
+
+      if (listaUsuariosAdmin.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 25px; color: var(--text-muted);">No hay usuarios registrados.</td></tr>';
+        return;
+      }
+
+      const rolBadges = {
+        administrador: '<span class="badge-estado badge-activo" style="background:#e0e7ff; color:#3730a3;">Administrador</span>',
+        admin: '<span class="badge-estado badge-activo" style="background:#e0e7ff; color:#3730a3;">Administrador</span>',
+        profesor: '<span class="badge-estado badge-graduado">Profesor</span>',
+        docente: '<span class="badge-estado badge-graduado">Profesor</span>',
+        director: '<span class="badge-estado badge-trasladado">Director</span>'
+      };
+
+      tbody.innerHTML = listaUsuariosAdmin.map(u => {
+        const badge = rolBadges[u.rol] || `<span class="badge-estado">${escapeHtml(u.rol)}</span>`;
+        const estadoBadge = u.activo 
+          ? '<span class="badge-estado badge-activo">Activo</span>'
+          : '<span class="badge-estado badge-retirado">Inactivo</span>';
+        const cambioClaveBadge = u.debe_cambiar_clave 
+          ? '<span style="color: #d97706; font-size: 0.8rem; font-weight: 600;">⚠️ Debe cambiar</span>'
+          : '<span style="color: #16a34a; font-size: 0.8rem;">✓ Al día</span>';
+
+        const esYoMismo = usuarioActual().id === u.id;
+
+        return `
+          <tr>
+            <td><b>${escapeHtml(u.usuario)}</b> ${esYoMismo ? '<span style="font-size:0.75rem; color:#2563eb;">(Tú)</span>' : ''}</td>
+            <td>${escapeHtml(u.nombre_completo || '—')}</td>
+            <td>${badge}</td>
+            <td>${estadoBadge}</td>
+            <td>${cambioClaveBadge}</td>
+            <td>
+              <button class="btn btn-warning" style="padding: 5px 9px; font-size: 0.8rem;" onclick="abrirModalEditarUsuario(${u.id})" title="Editar usuario">✏️</button>
+              ${!esYoMismo ? `
+                <button class="btn ${u.activo ? 'btn-danger' : 'btn-success'}" style="padding: 5px 9px; font-size: 0.8rem;" onclick="toggleActivoUsuario(${u.id}, ${u.activo ? 0 : 1})" title="${u.activo ? 'Desactivar' : 'Activar'}">${u.activo ? '⏸️' : '▶️'}</button>
+                <button class="btn btn-danger" style="padding: 5px 9px; font-size: 0.8rem;" onclick="eliminarUsuario(${u.id})" title="Eliminar definitivamente">🗑️</button>
+              ` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function abrirModalCrearUsuario() {
+      document.getElementById('modal-usuario-title').innerText = 'Nuevo Usuario';
+      document.getElementById('usuario-id').value = '';
+      document.getElementById('usuario-username').value = '';
+      document.getElementById('usuario-username').disabled = false;
+      document.getElementById('usuario-nombre').value = '';
+      document.getElementById('usuario-rol').value = 'profesor';
+      document.getElementById('usuario-clave').value = '';
+      document.getElementById('usuario-clave').required = true;
+      document.getElementById('label-clave-usuario').innerText = 'Contraseña inicial (Mínimo 8 caracteres)';
+      document.getElementById('usuario-activo').checked = true;
+      document.getElementById('modalUsuario').style.display = 'flex';
+    }
+
+    function abrirModalEditarUsuario(id) {
+      const u = listaUsuariosAdmin.find(x => x.id === id);
+      if (!u) return;
+
+      document.getElementById('modal-usuario-title').innerText = 'Editar Usuario: ' + u.usuario;
+      document.getElementById('usuario-id').value = u.id;
+      document.getElementById('usuario-username').value = u.usuario;
+      document.getElementById('usuario-nombre').value = u.nombre_completo || '';
+      
+      let rolVal = u.rol;
+      if (rolVal === 'admin') rolVal = 'administrador';
+      if (rolVal === 'docente') rolVal = 'profesor';
+      document.getElementById('usuario-rol').value = rolVal;
+      
+      document.getElementById('usuario-clave').value = '';
+      document.getElementById('usuario-clave').required = false;
+      document.getElementById('label-clave-usuario').innerText = 'Nueva contraseña (dejar en blanco para no cambiar)';
+      document.getElementById('usuario-activo').checked = Boolean(u.activo);
+      document.getElementById('modalUsuario').style.display = 'flex';
+    }
+
+    function cerrarModalUsuario() {
+      document.getElementById('modalUsuario').style.display = 'none';
+    }
+
+    async function guardarUsuario(e) {
+      e.preventDefault();
+      const id = document.getElementById('usuario-id').value;
+      const usuario = document.getElementById('usuario-username').value.trim();
+      const nombre_completo = document.getElementById('usuario-nombre').value.trim();
+      const rol = document.getElementById('usuario-rol').value;
+      const clave = document.getElementById('usuario-clave').value.trim();
+      const activo = document.getElementById('usuario-activo').checked;
+
+      if (!id && (!clave || clave.length < 8)) {
+        alert('Debe ingresar una contraseña de al menos 8 caracteres para el nuevo usuario.');
+        return;
+      }
+
+      try {
+        if (!id) {
+          // Crear
+          const res = await authFetch('/api/usuarios', {
+            method: 'POST',
+            body: JSON.stringify({ usuario, clave, rol, nombre_completo, activo })
+          });
+          const data = await res.json();
+          if (data.success) {
+            alert('Usuario creado con éxito.');
+            cerrarModalUsuario();
+            await cargarUsuarios();
+          } else {
+            alert(data.message || 'Error al crear usuario.');
+          }
+        } else {
+          // Actualizar
+          const payload = { usuario, rol, nombre_completo, activo };
+          if (clave && clave.length >= 8) {
+            payload.clave_nueva = clave;
+          }
+          const res = await authFetch('/api/usuarios/' + id, {
+            method: 'PUT',
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (data.success) {
+            alert('Usuario actualizado con éxito.');
+            cerrarModalUsuario();
+            await cargarUsuarios();
+          } else {
+            alert(data.message || 'Error al actualizar usuario.');
+          }
+        }
+      } catch (err) {
+        alert('Error de conexión al guardar usuario.');
+      }
+    }
+
+    async function toggleActivoUsuario(id, nuevoEstado) {
+      const u = listaUsuariosAdmin.find(x => x.id === id);
+      const accion = nuevoEstado ? 'activar' : 'desactivar';
+      if (!confirm('¿Confirma que desea ' + accion + ' al usuario "' + (u ? u.usuario : id) + '"?')) return;
+
+      try {
+        const res = await authFetch('/api/usuarios/' + id, {
+          method: 'PUT',
+          body: JSON.stringify({ activo: Boolean(nuevoEstado) })
+        });
+        const data = await res.json();
+        if (data.success) {
+          await cargarUsuarios();
+        } else {
+          alert(data.message || 'Error al modificar estado.');
+        }
+      } catch (err) {
+        alert('Error de conexión.');
+      }
+    }
+
+    async function eliminarUsuario(id) {
+      const u = listaUsuariosAdmin.find(x => x.id === id);
+      if (!confirm('¿Está completamente seguro de eliminar el usuario "' + (u ? u.usuario : id) + '"? Se eliminarán también sus asignaciones docentes.')) return;
+
+      try {
+        const res = await authFetch('/api/usuarios/' + id, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.success) {
+          alert('Usuario eliminado correctamente.');
+          await Promise.all([cargarUsuarios(), cargarAsignaciones()]);
+        } else {
+          alert(data.message || 'Error al eliminar usuario.');
+        }
+      } catch (err) {
+        alert('Error de conexión.');
+      }
+    }
+
+    // ── Asignaciones Docentes ────────────────────────────────────────────────
+    function actualizarSelectProfesores() {
+      const selectModal = document.getElementById('asig-profesor');
+      const selectFiltro = document.getElementById('filter-asignaciones-usuario');
+      if (!selectModal) return;
+
+      const profesores = listaUsuariosAdmin.filter(u => u.rol === 'profesor' || u.rol === 'docente');
+
+      selectModal.innerHTML = '<option value="">-- Seleccione un profesor --</option>' +
+        profesores.map(p => `<option value="${p.id}">${escapeHtml(p.nombre_completo || p.usuario)} (@${escapeHtml(p.usuario)})</option>`).join('');
+
+      if (selectFiltro) {
+        const valorActual = selectFiltro.value;
+        selectFiltro.innerHTML = '<option value="">-- Todos los Profesores --</option>' +
+          profesores.map(p => `<option value="${p.id}">${escapeHtml(p.nombre_completo || p.usuario)} (@${escapeHtml(p.usuario)})</option>`).join('');
+        selectFiltro.value = valorActual;
+      }
+    }
+
+    async function cargarAsignaciones() {
+      const tbody = document.getElementById('asignaciones-table-body');
+      if (!tbody) return;
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding: 25px; color: var(--text-muted);">Cargando asignaciones...</td></tr>';
+
+      const selectFiltro = document.getElementById('filter-asignaciones-usuario');
+      const usuarioId = selectFiltro ? selectFiltro.value : '';
+
+      try {
+        const url = usuarioId ? '/api/usuarios/asignaciones?usuario_id=' + usuarioId : '/api/usuarios/asignaciones';
+        const res = await authFetch(url);
+        const data = await res.json();
+        if (data.success) {
+          listaAsignacionesAdmin = data.data || [];
+          renderTablaAsignaciones();
+        } else {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#dc2626;">Error al cargar asignaciones</td></tr>';
+        }
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#dc2626;">Error de conexión</td></tr>';
+      }
+    }
+
+    function renderTablaAsignaciones() {
+      const tbody = document.getElementById('asignaciones-table-body');
+      if (!tbody) return;
+
+      if (listaAsignacionesAdmin.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding: 25px; color: var(--text-muted);">No hay asignaciones docentes registradas.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = listaAsignacionesAdmin.map(a => {
+        const profNombre = a.nombre_completo ? `${escapeHtml(a.nombre_completo)} (@${escapeHtml(a.usuario)})` : `@${escapeHtml(a.usuario || a.usuario_id)}`;
+        return `
+          <tr>
+            <td><b>${profNombre}</b></td>
+            <td><span class="badge-estado badge-activo" style="background:#eff6ff; color:#1d4ed8; font-size:0.85rem;">${escapeHtml(a.nombre_materia)}</span></td>
+            <td>${escapeHtml(a.ano_cursar)}</td>
+            <td>Sección "${escapeHtml(a.seccion)}"</td>
+            <td>${escapeHtml(a.periodo_escolar || '2025-2026')}</td>
+            <td>
+              <button class="btn btn-danger" style="padding: 4px 8px; font-size: 0.8rem;" onclick="eliminarAsignacion(${a.id})" title="Eliminar asignación">🗑️ Quitar</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function abrirModalAsignacion() {
+      actualizarSelectProfesores();
+      document.getElementById('modalAsignacion').style.display = 'flex';
+    }
+
+    function cerrarModalAsignacion() {
+      document.getElementById('modalAsignacion').style.display = 'none';
+    }
+
+    async function guardarAsignacion(e) {
+      e.preventDefault();
+      const usuario_id = document.getElementById('asig-profesor').value;
+      const nombre_materia = document.getElementById('asig-materia').value;
+      const ano_cursar = document.getElementById('asig-ano').value;
+      const seccion = document.getElementById('asig-seccion').value;
+      const periodo_escolar = document.getElementById('asig-periodo').value.trim() || '2025-2026';
+
+      if (!usuario_id || !nombre_materia || !ano_cursar || !seccion) {
+        alert('Todos los campos son obligatorios.');
+        return;
+      }
+
+      try {
+        const res = await authFetch('/api/usuarios/asignaciones', {
+          method: 'POST',
+          body: JSON.stringify({ usuario_id, nombre_materia, ano_cursar, seccion, periodo_escolar })
+        });
+        const data = await res.json();
+        if (data.success) {
+          alert('Asignación docente creada correctamente.');
+          cerrarModalAsignacion();
+          await cargarAsignaciones();
+        } else {
+          alert(data.message || 'Error al guardar asignación.');
+        }
+      } catch (err) {
+        alert('Error de conexión al registrar asignación.');
+      }
+    }
+
+    async function eliminarAsignacion(id) {
+      if (!confirm('¿Confirma que desea desincorporar esta asignación docente?')) return;
+
+      try {
+        const res = await authFetch('/api/usuarios/asignaciones/' + id, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.success) {
+          await cargarAsignaciones();
+        } else {
+          alert(data.message || 'Error al eliminar asignación.');
+        }
+      } catch (err) {
+        alert('Error de conexión.');
+      }
+    }
+
   </script>
 </body>
 </html>
